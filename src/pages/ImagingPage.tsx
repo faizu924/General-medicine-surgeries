@@ -133,8 +133,11 @@ export const ImagingPage: React.FC = () => {
               className="w-full pl-8 pr-3 py-1.5 text-[12.5px] rounded-xl border border-[#E0F2FE] bg-white focus:outline-none focus:border-[#0891B2]"
             />
           </div>
+          <p className="text-[12px] font-bold uppercase tracking-wider text-[#64748B] px-1">
+            Patient List ({filteredPatients.length})
+          </p>
           <div className="space-y-1.5 max-h-[540px] overflow-y-auto pr-0.5">
-            {filteredPatients.map((p) => {
+            {filteredPatients.map((p, idx) => {
               const selected = p.id === activePatient?.id;
               return (
                 <button
@@ -146,14 +149,22 @@ export const ImagingPage: React.FC = () => {
                   }}
                   className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
                     selected
-                      ? 'bg-[#E0F2FE]/85 border-[#7DD3FC] shadow-xs'
+                      ? 'bg-[#DCFCE7]/75 border-[#22C55E] shadow-xs'
                       : 'bg-white/85 border-[#EEF2F6] hover:bg-[#E0F2FE]/50 hover:border-[#BAE6FD]'
                   }`}
                 >
-                  <img src={p.avatar} alt={p.name} className="w-9 h-9 rounded-full object-cover shrink-0" />
-                  <div className="min-w-0">
+                  <span
+                    className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                      selected
+                        ? 'bg-[#16A34A] text-white'
+                        : 'bg-white border border-[#E5E7EB] text-[#475569]'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-bold text-[#172033] truncate">{p.name}</p>
-                    <p className="text-[11px] text-[#64748B]">{p.uhid} • {p.age}Y/{p.gender[0]}</p>
+                    <p className="text-[11px] text-[#64748B] truncate">{p.uhid} • {p.age}Y/{p.gender[0]}</p>
                   </div>
                 </button>
               );

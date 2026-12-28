@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { Scissors, Plus, ClipboardCheck, Play, FileText, CheckCircle2, HeartPulse, Download, CalendarClock, Eye } from 'lucide-react';
+import { Scissors, Plus, ClipboardCheck, Play, FileText, CheckCircle2, HeartPulse, Download, CalendarClock, Eye, LayoutGrid, List, Search, X } from 'lucide-react';
 import { useClinicalStore } from '../store/useClinicalStore';
 import { TODAY } from '../data/seedData';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { Modal } from '../components/ui/Modal';
+import { PatientQueueSidebar } from '../components/ui/PatientQueueSidebar';
 import { exportSurgicalSummaryPDF } from '../utils/exportUtils';
 import type { ASAClass, IntraOpRecord, PostOpRecord, PreOpAssessment, PriorityLevel, Surgery } from '../types/clinical';
 
@@ -23,6 +24,10 @@ export const SurgeriesPage: React.FC = () => {
   const pushToast = useClinicalStore((s) => s.pushToast);
 
   const [activeTab, setActiveTab] = useState<SurgeryTab>('Scheduled Surgeries');
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
+  const [selectedSidebarId, setSelectedSidebarId] = useState<string>(surgeries[0]?.patientId || '');
+  const [expandedId, setExpandedId] = useState<string | null>(surgeries[0]?.id || null);
+  const [search, setSearch] = useState('');
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [detailTarget, setDetailTarget] = useState<Surgery | null>(null);
   const [preOpTarget, setPreOpTarget] = useState<Surgery | null>(null);
@@ -55,12 +60,28 @@ export const SurgeriesPage: React.FC = () => {
   const TABS: SurgeryTab[] = ['Scheduled Surgeries', 'Pre-operative Assessment', 'Intra-operative Records', 'Post-operative Care', 'Completed Surgeries'];
 
   const tabSurgeries = surgeries.filter((s) => {
-    if (activeTab === 'Scheduled Surgeries') return s.status !== 'Completed' && s.status !== 'Cancelled';
-    if (activeTab === 'Pre-operative Assessment') return s.status === 'Scheduled' || s.status === 'Pre-op Pending' || s.status === 'Cleared for Surgery';
-    if (activeTab === 'Intra-operative Records') return s.status === 'Cleared for Surgery' || s.status === 'In Progress' || s.intraOp.recorded;
-    if (activeTab === 'Post-operative Care') return s.status === 'Post-op Care' || s.postOp.recorded;
-    return s.status === 'Completed';
+    if (activeTab === 'Scheduled Surgeries' && (s.status === 'Completed' || s.status === 'Cancelled')) return false;
+    if (activeTab === 'Pre-operative Assessment' && s.status !== 'Scheduled' && s.status !== 'Pre-op Pending' && s.status !== 'Cleared for Surgery') return false;
+    if (activeTab === 'Intra-operative Records' && s.status !== 'Cleared for Surgery' && s.status !== 'In Progress' && !s.intraOp.recorded) return false;
+    if (activeTab === 'Post-operative Care' && s.status !== 'Post-op Care' && !s.postOp.recorded) return false;
+    if (activeTab === 'Completed Surgeries' && s.status !== 'Completed') return false;
+    if (search.trim()) {
+      const p = patients.find((pat) => pat.id === s.patientId);
+      const q = search.toLowerCase();
+      if (!p?.name.toLowerCase().includes(q) && !p?.uhid.toLowerCase().includes(q) && !s.procedureName.toLowerCase().includes(q) && !s.surgeryCode.toLowerCase().includes(q)) {
+        return false;
+      }
+    }
+    return true;
   });
+
+  const sidebarItems = surgeries
+    .map((s) => {
+      const p = patients.find((pat) => pat.id === s.patientId);
+      if (!p) return null;
+      return { id: p.id, name: p.name, subtitle: `${s.operatingTheatre} • ${s.procedureName}` };
+    })
+    .filter((x): x is { id: string; name: string; subtitle: string } => x !== null);
 
   const handleSchedule = (e: React.FormEvent) => {
     e.preventDefault();
@@ -100,13 +121,35 @@ export const SurgeriesPage: React.FC = () => {
           <h1 className="text-[20px] font-bold text-[#172033]">Surgeries &amp; Operating Theatre</h1>
           <p className="text-[12.5px] text-[#64748B]">OT scheduling, clinician pre-op clearance, intra-op records &amp; post-op care</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setScheduleOpen(true)}
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0891B2] text-white text-[12.5px] font-semibold hover:bg-[#0E7490] hover:shadow-md transition-all cursor-pointer"
-        >
-          <Plus className="w-4 h-4" /> Schedule Surgery
-        </button>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex rounded-xl border border-[#BAE6FD] bg-white/90 p-0.5">
+            <button
+              type="button"
+              onClick={() => setViewMode('cards')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-all cursor-pointer ${
+                viewMode === 'cards' ? 'bg-[#E0F2FE] text-[#0891B2]' : 'text-[#64748B] hover:text-[#0891B2]'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" /> Cards
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode('table')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium transition-all cursor-pointer ${
+                viewMode === 'table' ? 'bg-[#E0F2FE] text-[#0891B2]' : 'text-[#64748B] hover:text-[#0891B2]'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" /> Table
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={() => setScheduleOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0891B2] text-white text-[12.5px] font-semibold hover:bg-[#0E7490] hover:shadow-md transition-all cursor-pointer"
+          >
+            <Plus className="w-4 h-4" /> Schedule Surgery
+          </button>
+        </div>
       </div>
 
       <div className="glass-card rounded-2xl p-2 flex items-center gap-1 overflow-x-auto">
@@ -124,21 +167,236 @@ export const SurgeriesPage: React.FC = () => {
         ))}
       </div>
 
-      <div className="glass-card rounded-[22px] overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-[#F0F9FF]/70 border-b border-[#E0F2FE] text-[11.5px] font-semibold text-[#64748B]">
-                <th className="py-3 px-4">Surgery ID</th>
-                <th className="py-3 px-3">Patient &amp; UHID</th>
-                <th className="py-3 px-3">Procedure &amp; Diagnosis</th>
-                <th className="py-3 px-3">Team</th>
-                <th className="py-3 px-3">OT &amp; Schedule</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-4 text-right">Workflow Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9] text-[12.5px]">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <PatientQueueSidebar
+          items={sidebarItems}
+          selectedId={selectedSidebarId}
+          onSelect={(patId) => {
+            setSelectedSidebarId(patId);
+            const match = surgeries.find((s) => s.patientId === patId);
+            if (match) {
+              if (match.status === 'Completed') setActiveTab('Completed Surgeries');
+              else setActiveTab('Scheduled Surgeries');
+              setSearch('');
+              setExpandedId(match.id);
+              setViewMode('cards');
+            }
+          }}
+        />
+
+        <section className="lg:col-span-9 glass-card rounded-[22px] p-5 space-y-4">
+          <div className="relative">
+            <Search className="w-4 h-4 text-[#94A3B8] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search patient name, UHID, surgery code, or procedure..."
+              className="w-full pl-10 pr-4 py-2 text-[13px] rounded-xl border border-[#E0F2FE] bg-white/90 focus:outline-none focus:border-[#0891B2]"
+            />
+          </div>
+
+          {viewMode === 'cards' ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
+              {tabSurgeries.map((s) => {
+                const p = patients.find((pat) => pat.id === s.patientId);
+                const surgeon = doctors.find((d) => d.id === s.surgeonId) ?? doctors[0];
+                if (!p) return null;
+                const isExpanded = expandedId === s.id;
+                const priorityLabel = s.priority === 'Emergency' || s.priority === 'Urgent' ? 'High' : s.surgeryType === 'Day Care' ? 'Low' : 'Medium';
+                const priorityBadgeStyle =
+                  priorityLabel === 'High'
+                    ? 'bg-[#FEE2E2] text-[#DC2626]'
+                    : priorityLabel === 'Medium'
+                      ? 'bg-[#FEF3C7] text-[#D97706]'
+                      : 'bg-[#DCFCE7] text-[#15803D]';
+
+                if (isExpanded) {
+                  return (
+                    <div
+                      key={s.id}
+                      className="sm:col-span-2 rounded-2xl border-2 border-[#0EA5E9] bg-white p-4 shadow-[0_8px_24px_rgba(14,165,233,0.12)] transition-all"
+                    >
+                      <div className="flex flex-col sm:flex-row gap-4">
+                        <div className="sm:w-36 shrink-0 flex flex-col items-center text-center">
+                          <img
+                            src={p.avatar}
+                            alt={p.name}
+                            className="w-28 h-28 rounded-2xl object-cover border border-[#E0F2FE] bg-[#E0F2FE]/40 shadow-xs"
+                          />
+                          <p className="text-[13.5px] font-bold text-[#172033] mt-2.5 leading-tight">{p.name}</p>
+                          <span className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#E0F2FE] text-[#0369A1] text-[11px] font-semibold">
+                            <Scissors className="w-3 h-3" />
+                            {s.operatingTheatre}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setDetailTarget(s)}
+                            className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0891B2] hover:underline cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            Surgery Details
+                          </button>
+                        </div>
+
+                        <div className="flex-1 min-w-0 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#F1F5F9]">
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <h3 className="text-[15px] font-bold text-[#172033] truncate">{p.name}</h3>
+                                <StatusBadge status={s.status} />
+                              </div>
+                              <button
+                                type="button"
+                                aria-label="Collapse details"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setExpandedId(null);
+                                }}
+                                className="w-6 h-6 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#64748B] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+
+                            <dl className="mt-2.5 space-y-1.5 text-[12px]">
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">1. Procedure</dt>
+                                <dd className="font-semibold text-[#172033] text-right truncate">{s.procedureName}</dd>
+                              </div>
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">2. Schedule</dt>
+                                <dd className="font-semibold text-[#172033] text-right">{s.scheduledDate} • {s.scheduledTime}</dd>
+                              </div>
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">3. Surgeon</dt>
+                                <dd className="font-semibold text-[#172033] text-right truncate">{surgeon.name}</dd>
+                              </div>
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">4. Anaesthesia</dt>
+                                <dd className="font-semibold text-[#172033] text-right">{s.anaesthesiaType}</dd>
+                              </div>
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">5. Status</dt>
+                                <dd className="font-semibold text-[#172033] text-right">{s.status}</dd>
+                              </div>
+                            </dl>
+                          </div>
+
+                          <div className="mt-3.5 pt-2.5 border-t border-[#F1F5F9] flex flex-wrap items-center gap-2">
+                            {(s.status === 'Scheduled' || s.status === 'Pre-op Pending' || s.status === 'Cleared for Surgery') && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPreOpTarget(s);
+                                  setPreOpForm({ ...s.preOp });
+                                }}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#FEF3C7] hover:bg-[#FDE68A] text-[#B45309] text-[11.5px] font-semibold cursor-pointer"
+                              >
+                                <ClipboardCheck className="w-3.5 h-3.5" /> Pre-Op
+                              </button>
+                            )}
+                            {s.status === 'Cleared for Surgery' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const res = startSurgery(s.id);
+                                  if (!res.ok) pushToast('error', res.error || 'Blocked');
+                                }}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white text-[11.5px] font-semibold cursor-pointer"
+                              >
+                                <Play className="w-3.5 h-3.5" /> Start
+                              </button>
+                            )}
+                            {(s.status === 'In Progress' || s.status === 'Cleared for Surgery') && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setIntraOpTarget(s);
+                                  setIntraForm({ ...s.intraOp, procedurePerformed: s.intraOp.procedurePerformed || s.procedureName, surgicalTeam: s.intraOp.surgicalTeam || `${surgeon.name}, ${s.anaesthesiologist}`, startTime: s.intraOp.startTime || s.scheduledTime });
+                                }}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-[11.5px] font-semibold cursor-pointer"
+                              >
+                                <FileText className="w-3.5 h-3.5" /> Intra-Op
+                              </button>
+                            )}
+                            {s.status === 'In Progress' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const res = completeSurgery(s.id);
+                                  if (!res.ok) pushToast('error', res.error || 'Record intra-op notes first.');
+                                }}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-[11.5px] font-semibold cursor-pointer ml-auto"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Complete
+                              </button>
+                            )}
+                            {(s.status === 'Post-op Care' || s.status === 'Completed') && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setPostOpTarget(s);
+                                  setPostForm({ ...s.postOp });
+                                }}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#15803D] text-[11.5px] font-semibold cursor-pointer ml-auto"
+                              >
+                                <HeartPulse className="w-3.5 h-3.5" /> Post-Op
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <div
+                    key={s.id}
+                    onClick={() => {
+                      setExpandedId(s.id);
+                      setSelectedSidebarId(p.id);
+                    }}
+                    className="rounded-2xl border border-[#E0F2FE] bg-white/95 p-4 text-center cursor-pointer transition-all hover:bg-[#E0F2FE]/50 hover:border-[#7DD3FC] hover:shadow-[0_8px_24px_rgba(14,165,233,0.12)] hover:-translate-y-0.5 flex flex-col items-center justify-between"
+                  >
+                    <span className={`px-3 py-0.5 rounded-full text-[11px] font-semibold mb-2.5 ${priorityBadgeStyle}`}>
+                      {priorityLabel}
+                    </span>
+                    <img
+                      src={p.avatar}
+                      alt={p.name}
+                      className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-xs mb-2"
+                    />
+                    <p className="text-[13.5px] font-bold text-[#172033] truncate w-full">{p.name}</p>
+                    <p className="text-[11.5px] text-[#64748B] truncate w-full mt-0.5">{s.procedureName}</p>
+                    <p className="text-[11px] text-[#64748B] mt-2">{p.age} Y • {p.gender}</p>
+                    <p className="text-[11px] font-semibold text-[#172033] mt-0.5">{s.surgeryCode}</p>
+                    <div className="w-full pt-3 mt-3 border-t border-[#F1F5F9] flex justify-center">
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#E0F2FE] text-[#0369A1] text-[11px] font-semibold">
+                        <Scissors className="w-3 h-3" />
+                        {s.operatingTheatre} • {s.scheduledTime}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-[#F0F9FF]/70 border-b border-[#E0F2FE] text-[11.5px] font-semibold text-[#64748B]">
+                    <th className="py-3 px-4">Surgery ID</th>
+                    <th className="py-3 px-3">Patient &amp; UHID</th>
+                    <th className="py-3 px-3">Procedure &amp; Diagnosis</th>
+                    <th className="py-3 px-3">Team</th>
+                    <th className="py-3 px-3">OT &amp; Schedule</th>
+                    <th className="py-3 px-3">Status</th>
+                    <th className="py-3 px-4 text-right">Workflow Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9] text-[12.5px]">
               {tabSurgeries.map((s) => {
                 const p = patients.find((pat) => pat.id === s.patientId);
                 const surgeon = doctors.find((d) => d.id === s.surgeonId) ?? doctors[0];
@@ -251,9 +509,11 @@ export const SurgeriesPage: React.FC = () => {
                   </tr>
                 );
               })}
-            </tbody>
-          </table>
-        </div>
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       </div>
 
       {/* Schedule Surgery Modal */}

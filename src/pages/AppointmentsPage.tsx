@@ -10,6 +10,9 @@ import {
   CheckCircle2,
   UserCheck,
   XCircle,
+  X,
+  Clock,
+  FileText,
 } from 'lucide-react';
 import { useClinicalStore } from '../store/useClinicalStore';
 import { TODAY } from '../data/seedData';
@@ -31,6 +34,7 @@ export const AppointmentsPage: React.FC = () => {
 
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
   const [selectedSidebarId, setSelectedSidebarId] = useState<string>(patients[0]?.id || '');
+  const [expandedAptId, setExpandedAptId] = useState<string | null>(appointments[0]?.id || null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('All');
 
@@ -135,30 +139,48 @@ export const AppointmentsPage: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Left Patient List Sidebar */}
         <aside className="lg:col-span-3 glass-card rounded-[22px] p-4 space-y-2.5">
-          <h2 className="text-[14px] font-bold text-[#172033] px-1">Patient List</h2>
+          <h2 className="text-[12px] font-bold uppercase tracking-wider text-[#64748B] px-1">
+            Patient List ({patients.length})
+          </h2>
           <div className="space-y-1.5 max-h-[600px] overflow-y-auto pr-0.5">
             {patients.map((p, idx) => {
               const active = p.id === selectedSidebarId;
+              const matchingApt = appointments.find((a) => a.patientId === p.id);
               return (
                 <button
                   key={p.id}
                   type="button"
                   onClick={() => {
                     setSelectedSidebarId(p.id);
-                    openPatientEMR(p.id);
+                    if (matchingApt) {
+                      if (statusFilter !== 'All' && matchingApt.status !== statusFilter) {
+                        setStatusFilter('All');
+                      }
+                      setSearch('');
+                      setExpandedAptId(matchingApt.id);
+                      setViewMode('cards');
+                    } else {
+                      openPatientEMR(p.id);
+                    }
                   }}
                   className={`w-full text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
                     active
-                      ? 'bg-[#DCFCE7]/75 border-[#86EFAC] shadow-xs'
+                      ? 'bg-[#DCFCE7]/75 border-[#22C55E] shadow-xs'
                       : 'bg-white/80 border-[#EEF2F6] hover:bg-[#E0F2FE]/60 hover:border-[#7DD3FC]'
                   }`}
                 >
-                  <span className="w-6 h-6 rounded-full bg-white border border-[#E5E7EB] text-[11px] font-bold text-[#475569] flex items-center justify-center shrink-0">
+                  <span
+                    className={`w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 ${
+                      active
+                        ? 'bg-[#16A34A] text-white'
+                        : 'bg-white border border-[#E5E7EB] text-[#475569]'
+                    }`}
+                  >
                     {idx + 1}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-[13px] font-semibold text-[#172033] truncate">{p.name}</p>
-                    <p className="text-[11px] text-[#64748B] truncate">{p.currentDiagnosis}</p>
+                    <p className="text-[11px] text-[#64748B] truncate">{matchingApt?.reason || p.currentDiagnosis}</p>
                   </div>
                 </button>
               );
@@ -193,71 +215,181 @@ export const AppointmentsPage: React.FC = () => {
           </div>
 
           {viewMode === 'cards' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4 items-start">
               {filtered.map((apt) => {
                 const p = patients.find((pat) => pat.id === apt.patientId);
                 if (!p) return null;
+                const isExpanded = expandedAptId === apt.id;
                 const priorityLabel =
                   apt.priority === 'Emergency' || apt.priority === 'Urgent'
                     ? 'High'
                     : apt.visitType === 'Follow-up'
                       ? 'Low'
                       : 'Medium';
-                const priorityColor =
+                const priorityBadgeStyle =
                   priorityLabel === 'High'
-                    ? 'bg-[#EF4444] text-white'
+                    ? 'bg-[#FEE2E2] text-[#DC2626]'
                     : priorityLabel === 'Medium'
-                      ? 'bg-[#F59E0B] text-white'
-                      : 'bg-[#22C55E] text-white';
+                      ? 'bg-[#FEF3C7] text-[#D97706]'
+                      : 'bg-[#DCFCE7] text-[#15803D]';
+
+                if (isExpanded) {
+                  return (
+                    <div
+                      key={apt.id}
+                      className="sm:col-span-2 rounded-2xl border-2 border-[#0EA5E9] bg-white p-4 shadow-[0_8px_24px_rgba(14,165,233,0.12)] transition-all"
+                    >
+                      <div className="flex flex-col sm:flex-row gap-4">
+                        {/* Left Avatar + Name + Visit Badge */}
+                        <div className="sm:w-32 shrink-0 flex flex-col items-center text-center">
+                          <img
+                            src={p.avatar}
+                            alt={p.name}
+                            className="w-24 h-24 rounded-2xl object-cover border border-[#E0F2FE] bg-[#E0F2FE]/40 shadow-xs"
+                          />
+                          <p className="text-[13.5px] font-bold text-[#172033] mt-2.5 leading-tight">{p.name}</p>
+                          <span className="mt-1.5 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-semibold">
+                            <CheckCircle2 className="w-3 h-3" />
+                            {apt.visitType}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => openPatientEMR(p.id)}
+                            className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[#0891B2] hover:underline cursor-pointer"
+                          >
+                            <FileText className="w-3 h-3" />
+                            Patient Details
+                          </button>
+                        </div>
+
+                        {/* Right Numbered Details + Action Buttons */}
+                        <div className="flex-1 min-w-0 flex flex-col justify-between">
+                          <div>
+                            <div className="flex items-start justify-between gap-2 pb-2 border-b border-[#F1F5F9]">
+                              <div className="flex flex-wrap items-center gap-2 min-w-0">
+                                <h3 className="text-[15px] font-bold text-[#172033] truncate">{p.name}</h3>
+                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#DCFCE7] text-[#15803D] text-[11px] font-semibold">
+                                  <CheckCircle2 className="w-3 h-3" />
+                                  {apt.status}
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                aria-label="Collapse details"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setExpandedAptId(null);
+                                }}
+                                className="w-6 h-6 rounded-full bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#64748B] flex items-center justify-center shrink-0 cursor-pointer transition-colors"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+
+                            <dl className="mt-2.5 space-y-1.5 text-[12px]">
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">1. Name</dt>
+                                <dd className="font-semibold text-[#172033] text-right truncate">{p.name}</dd>
+                              </div>
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">2. Appointment date</dt>
+                                <dd className="font-semibold text-[#172033] text-right">{apt.date} • {apt.time}</dd>
+                              </div>
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">3. Age</dt>
+                                <dd className="font-semibold text-[#172033] text-right">{p.age} Y • {p.gender}</dd>
+                              </div>
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">4. Patient visit</dt>
+                                <dd className="font-semibold text-[#172033] text-right truncate">{apt.reason}</dd>
+                              </div>
+                              <div className="flex items-center justify-between gap-3">
+                                <dt className="text-[#64748B]">5. Status</dt>
+                                <dd className="font-semibold text-[#172033] text-right">{apt.status}</dd>
+                              </div>
+                            </dl>
+                          </div>
+
+                          <div className="mt-3.5 pt-2.5 border-t border-[#F1F5F9] flex flex-wrap sm:flex-nowrap items-center gap-1.5">
+                            {apt.status !== 'Completed' && apt.status !== 'Cancelled' && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => updateAppointmentStatus(apt.id, 'Completed')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#16A34A] hover:bg-[#15803D] text-white text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Complete
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => updateAppointmentStatus(apt.id, 'Cancelled')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#FEE2E2] hover:bg-[#FECACA] text-[#DC2626] text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  Not Came
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateAppointmentStatus(apt.id, 'In Progress');
+                                    setConsultTarget({ patientId: p.id, appointmentId: apt.id });
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0284C7] hover:bg-[#0369A1] text-white text-[11px] font-semibold whitespace-nowrap transition-colors cursor-pointer ml-auto"
+                                >
+                                  <Stethoscope className="w-3.5 h-3.5" />
+                                  Start Consultation
+                                </button>
+                              </>
+                            )}
+                            {(apt.status === 'Completed' || apt.status === 'Cancelled') && (
+                              <button
+                                type="button"
+                                onClick={() => openPatientEMR(p.id)}
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#0891B2] hover:bg-[#0E7490] text-white text-[11.5px] font-semibold transition-colors cursor-pointer ml-auto"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                Open EMR
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
 
                 return (
-                  <div key={apt.id} className="flex flex-col items-center">
-                    <span className={`px-3 py-0.5 rounded-full text-[11px] font-semibold mb-1.5 ${priorityColor}`}>
+                  <div
+                    key={apt.id}
+                    onClick={() => {
+                      setExpandedAptId(apt.id);
+                      setSelectedSidebarId(p.id);
+                    }}
+                    className="rounded-2xl border border-[#E0F2FE] bg-white/95 p-4 text-center cursor-pointer transition-all hover:bg-[#E0F2FE]/50 hover:border-[#7DD3FC] hover:shadow-[0_8px_24px_rgba(14,165,233,0.12)] hover:-translate-y-0.5 flex flex-col items-center justify-between"
+                  >
+                    <span className={`px-3 py-0.5 rounded-full text-[11px] font-semibold mb-2.5 ${priorityBadgeStyle}`}>
                       {priorityLabel}
                     </span>
 
-                    <div
-                      onClick={() => openPatientEMR(p.id)}
-                      className="w-full rounded-2xl border border-[#E0F2FE] bg-white/90 p-4 text-center cursor-pointer transition-all hover:bg-[#E0F2FE]/60 hover:border-[#7DD3FC] hover:shadow-[0_8px_24px_rgba(14,165,233,0.12)] hover:-translate-y-0.5 flex flex-col items-center"
-                    >
-                      <img
-                        src={p.avatar}
-                        alt={p.name}
-                        className="w-14 h-14 rounded-full object-cover border-2 border-white shadow-xs mb-2.5"
-                      />
-                      <p className="text-[13.5px] font-bold text-[#172033] truncate w-full">{p.name}</p>
-                      <p className="text-[11.5px] text-[#64748B] truncate w-full mt-0.5">{apt.reason}</p>
-                      <p className="text-[11px] text-[#64748B] mt-2">
-                        Age : {p.age}/{p.gender}
-                      </p>
-                      <p className="text-[11px] text-[#94A3B8]">{p.uhid}</p>
+                    <img
+                      src={p.avatar}
+                      alt={p.name}
+                      className="w-12 h-12 rounded-full object-cover border-2 border-white shadow-xs mb-2"
+                    />
+                    <p className="text-[13.5px] font-bold text-[#172033] truncate w-full">{p.name}</p>
+                    <p className="text-[11.5px] text-[#64748B] truncate w-full mt-0.5">{apt.reason}</p>
+                    <p className="text-[11px] text-[#64748B] mt-2">
+                      {p.age} Y • {p.gender}
+                    </p>
+                    <p className="text-[11px] font-semibold text-[#172033] mt-0.5">{p.uhid}</p>
 
-                      <div className="mt-3 flex items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
-                        <button
-                          type="button"
-                          onClick={() => openPatientEMR(p.id)}
-                          className="px-3 py-1 rounded-full bg-[#DCFCE7] hover:bg-[#BBF7D0] text-[#15803D] text-[11px] font-semibold transition-colors cursor-pointer"
-                        >
-                          Patient Details
-                        </button>
-                        {apt.status !== 'Completed' && apt.status !== 'Cancelled' && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              updateAppointmentStatus(apt.id, 'In Progress');
-                              setConsultTarget({ patientId: p.id, appointmentId: apt.id });
-                            }}
-                            className="px-2.5 py-1 rounded-full bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0369A1] text-[11px] font-semibold transition-colors cursor-pointer"
-                          >
-                            Consult
-                          </button>
-                        )}
-                      </div>
+                    <div className="w-full pt-3 mt-3 border-t border-[#F1F5F9] flex justify-center">
+                      <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#E0F2FE] text-[#0369A1] text-[11px] font-semibold">
+                        <Clock className="w-3 h-3" />
+                        {apt.status === 'In Progress' ? 'Ongoing' : apt.time}
+                      </span>
                     </div>
-
-                    <span className="text-[11.5px] font-medium text-[#0891B2] mt-1.5">
-                      {apt.status === 'In Progress' ? 'Ongoing' : `${apt.time} (${apt.status})`}
-                    </span>
                   </div>
                 );
               })}
