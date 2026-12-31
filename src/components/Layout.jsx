@@ -35,6 +35,19 @@ export const Layout = ({ children }) => {
     const searchRef = useRef(null);
     const unreadCount = notifications.filter((n) => !n.read).length;
     useEffect(() => {
+        setMobileMenuOpen(false);
+    }, [location.pathname]);
+    useEffect(() => {
+        if (!mobileMenuOpen)
+            return undefined;
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape')
+                setMobileMenuOpen(false);
+        };
+        window.addEventListener('keydown', handleKeyDown);
+        return () => window.removeEventListener('keydown', handleKeyDown);
+    }, [mobileMenuOpen]);
+    useEffect(() => {
         const onScroll = () => {
             setScrolledDown(window.scrollY > 80);
         };
@@ -75,22 +88,27 @@ export const Layout = ({ children }) => {
         </div>
       </div>);
     }
-    return (<div className="min-h-screen bg-[#F4F8FB] text-[#172033] flex flex-col">
-      {/* Top Bar on top only - Floating Pill Nav */}
-      <header className="relative z-40 px-5 sm:px-8 pt-4 pb-2 bg-[#F4F8FB] no-print">
-        <div className="w-full mx-auto flex items-center justify-between gap-3">
-          <NavLink to="/" className="shrink-0 hover:opacity-90 transition-opacity">
-            <BloomLifeLogo />
-          </NavLink>
+    return (<div className="min-h-dvh bg-[#F4F8FB] text-[#172033] flex flex-col">
+      {/* Top Bar - Mobile uses 3-line menu only (no bottom bar); Tablet & Desktop use floating pill nav */}
+      <header className="sticky top-0 z-40 px-3 sm:px-6 lg:px-8 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 bg-[#F4F8FB]/95 backdrop-blur-md no-print">
+        <div className="w-full mx-auto flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 min-w-0">
+            <button type="button" onClick={() => setMobileMenuOpen((v) => !v)} className="md:hidden inline-flex items-center justify-center w-10 h-10 rounded-xl bg-white/95 border border-[#E0F2FE] text-[#172033] hover:bg-[#E0F2FE] hover:text-[#0891B2] transition-colors cursor-pointer shrink-0" aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'} aria-expanded={mobileMenuOpen}>
+              {mobileMenuOpen ? <X className="w-5 h-5"/> : <Menu className="w-5 h-5"/>}
+            </button>
+            <NavLink to="/" className="shrink-0 hover:opacity-90 transition-opacity">
+              <BloomLifeLogo />
+            </NavLink>
+          </div>
 
-          {/* Center: Floating Pill Nav (appears on top at top, appears at bottom when scrolled down without sliding) */}
-          <nav className={`hidden xl:flex items-center gap-0.5 bg-white/95 backdrop-blur-md border rounded-full px-2 py-1.5 min-w-0 ${scrolledDown
-            ? 'fixed bottom-4 left-1/2 -translate-x-1/2 z-50 shadow-[0_12px_36px_rgba(8,145,178,0.22)] border-[#BAE6FD]'
+          {/* Center: Floating Pill Nav (Tablet & Desktop only; hidden on mobile so there is no bottom header on mobile) */}
+          <nav className={`hidden md:flex items-center gap-0.5 bg-white/95 backdrop-blur-md border rounded-full px-1.5 lg:px-2 py-1.5 min-w-0 max-w-[calc(100vw-2rem)] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${scrolledDown
+            ? 'fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 z-50 shadow-[0_12px_36px_rgba(8,145,178,0.22)] border-[#BAE6FD]'
             : 'relative shadow-[0_6px_24px_rgba(14,165,233,0.12)] border-[#E0F2FE]'}`}>
             {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const isActive = item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
-            return (<NavLink key={item.to} to={item.to} end={item.to === '/'} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[13px] font-medium transition-all whitespace-nowrap ${isActive
+            return (<NavLink key={item.to} to={item.to} end={item.to === '/'} className={`inline-flex items-center gap-1.5 px-2.5 lg:px-3 py-1.5 rounded-full text-[12.5px] lg:text-[13px] font-medium transition-all whitespace-nowrap shrink-0 ${isActive
                     ? 'bg-[#E0F2FE] text-[#0891B2] shadow-[inset_0_0_0_1px_#BAE6FD]'
                     : 'text-[#475569] hover:bg-[#E0F2FE]/60 hover:text-[#0891B2]'}`}>
                   <Icon className="w-4 h-4 shrink-0"/>
@@ -100,7 +118,7 @@ export const Layout = ({ children }) => {
           </nav>
 
           {/* Right: Search + Bell + Avatar + Logout */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <div className="relative" ref={searchRef}>
               <button type="button" onClick={() => setSearchOpen((v) => !v)} className="p-2 rounded-full bg-white/90 backdrop-blur-md border border-[#E0F2FE] text-[#475569] hover:bg-[#E0F2FE] hover:text-[#0891B2] hover:shadow-sm transition-all cursor-pointer" title="Search Patient" aria-label="Global Patient Search">
                 <Search className="w-4 h-4"/>
@@ -190,18 +208,14 @@ export const Layout = ({ children }) => {
             <button type="button" onClick={() => setLoggedOut(true)} className="p-2 rounded-full bg-white/90 backdrop-blur-md border border-[#E0F2FE] text-[#475569] hover:bg-[#FEE2E2] hover:text-[#B91C1C] hover:border-[#FECACA] transition-all cursor-pointer" title="Logout" aria-label="Logout">
               <LogOut className="w-4 h-4"/>
             </button>
-
-            <button type="button" onClick={() => setMobileMenuOpen((v) => !v)} className="xl:hidden p-2 rounded-full bg-white/90 border border-[#E0F2FE] text-[#475569] hover:bg-[#E0F2FE] cursor-pointer" aria-label="Toggle navigation menu">
-              {mobileMenuOpen ? <X className="w-4 h-4"/> : <Menu className="w-4 h-4"/>}
-            </button>
           </div>
         </div>
 
-        {mobileMenuOpen && (<div className="xl:hidden mt-2 glass-card rounded-2xl p-3">
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+        {mobileMenuOpen && (<div className="md:hidden mt-2 glass-card rounded-2xl p-2.5 shadow-[0_14px_36px_rgba(15,23,42,0.14)]">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
-                return (<NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) => `flex items-center gap-2 px-3 py-2 rounded-xl text-[12.5px] font-medium transition-colors ${isActive ? 'bg-[#E0F2FE] text-[#0891B2]' : 'text-[#475569] hover:bg-[#E0F2FE]/50'}`}>
+                return (<NavLink key={item.to} to={item.to} end={item.to === '/'} onClick={() => setMobileMenuOpen(false)} className={({ isActive }) => `flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-[13.5px] font-medium transition-colors ${isActive ? 'bg-[#E0F2FE] text-[#0891B2]' : 'text-[#475569] hover:bg-[#E0F2FE]/50'}`}>
                     <Icon className="w-4 h-4 shrink-0"/>
                     <span className="truncate">{item.label}</span>
                   </NavLink>);
@@ -210,7 +224,7 @@ export const Layout = ({ children }) => {
           </div>)}
       </header>
 
-      <main className="flex-1 w-full mx-auto px-5 sm:px-8 py-4 overflow-x-hidden">{children}</main>
+      <main className="flex-1 w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] overflow-x-hidden">{children}</main>
       <ToastContainer />
     </div>);
 };
